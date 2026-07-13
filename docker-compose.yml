@@ -1,0 +1,85 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: piggymetrics-postgres
+    environment:
+      - POSTGRES_USER=piggy
+      - POSTGRES_PASSWORD=password
+      - POSTGRES_DB=piggy_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./init-db/init.sql:/docker-entrypoint-initdb.d/init.sql
+    restart: always
+
+  registry-service:
+    build: ./registry-service
+    container_name: registry-service
+    ports:
+      - "8761:8761"
+    restart: always
+
+  gateway-service:
+    build: ./gateway-service
+    container_name: gateway-service
+    ports:
+      - "8080:8080"
+    environment:
+      - EUREKA_HOST=registry-service
+    depends_on:
+      - registry-service
+    restart: always
+
+  account-service:
+    build: ./account-service
+    container_name: account-service
+    ports:
+      - "8081:8081"
+    environment:
+      - DATABASE_HOST=postgres
+      - EUREKA_HOST=registry-service
+      - DATABASE_USER=piggy
+      - DATABASE_PASSWORD=password
+    depends_on:
+      - postgres
+      - registry-service
+    restart: always
+
+  statistics-service:
+    build: ./statistics-service
+    container_name: statistics-service
+    ports:
+      - "8082:8082"
+    environment:
+      - DATABASE_HOST=postgres
+      - EUREKA_HOST=registry-service
+      - DATABASE_USER=piggy
+      - DATABASE_PASSWORD=password
+    depends_on:
+      - postgres
+      - registry-service
+    restart: always
+
+  notification-service:
+    build: ./notification-service
+    container_name: notification-service
+    ports:
+      - "8083:8083"
+    environment:
+      - DATABASE_HOST=postgres
+      - EUREKA_HOST=registry-service
+      - DATABASE_USER=piggy
+      - DATABASE_PASSWORD=password
+    depends_on:
+      - postgres
+      - registry-service
+    restart: always
+
+  frontend:
+    build: ./frontend
+    container_name: piggymetrics-frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      - gateway-service
+    restart: always
